@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pink Bear Gift Vouchers</title><meta name="theme-color" content="#fde8ef"><link rel="icon" href="logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Manrope:wght@400;500;700&display=swap&subset=greek" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body><div class="wrap">
+<header><img class="logo" src="logo.jpg" alt="Pink Bear"><h1>Pink Bear Gift Vouchers</h1><p class="sub">Χάρισε μια γλυκιά στιγμή 🐻💗</p></header>
+<form id="f" class="card" autocomplete="off">
+<label>1. Διάλεξε ποσό</label><div class="amounts" id="am"></div>
+<label for="sender">2. Από (όνομα αποστολέα)</label><input id="sender" maxlength="60" required>
+<label for="recipient">Για (όνομα παραλήπτη)</label><input id="recipient" maxlength="60" required>
+<label for="email">Email παραλήπτη (προαιρετικά)</label><input id="email" type="email" maxlength="100">
+<label for="message">Προσωπικό μήνυμα</label><textarea id="message" maxlength="300" placeholder="Γράψε μια ευχή…"></textarea>
+<h2>3. Πληρωμή μέσω IRIS</h2>
+<div class="pay"><div>Ποσό πληρωμής: <b id="pamt">–</b></div><div class="num" id="iris"></div>
+<button type="button" class="alt sm" id="copy">Αντιγραφή αριθμού</button>
+<p class="small" style="margin-top:10px">Στείλε το ποσό με IRIS από την εφαρμογή της τράπεζάς σου και γράψε στο σχόλιο το όνομά σου. Η πληρωμή ελέγχεται χειροκίνητα και το κουπόνι εκδίδεται μετά την επιβεβαίωση.</p></div>
+<label for="txn">Κωδικός συναλλαγής (αν υπάρχει)</label><input id="txn" maxlength="60">
+<label for="rcp">Αποδεικτικό πληρωμής (προαιρετικά, φωτογραφία)</label><input id="rcp" type="file" accept="image/*">
+<div id="err" class="msg err hide"></div>
+<button class="full" id="sub">Έστειλα την πληρωμή – Υποβολή αίτησης</button></form>
+<div id="done" class="card hide"><h2 style="margin-top:0">✅ Η αίτησή σου καταχωρήθηκε</h2>
+<p>Θα ελέγξουμε την πληρωμή και μόλις εγκριθεί, το κουπόνι σου θα εμφανιστεί στον παρακάτω σύνδεσμο. <b>Κράτησέ τον</b> (π.χ. στείλε τον στον εαυτό σου).</p>
+<p class="small code" id="lnk" style="word-break:break-all;margin:10px 0"></p>
+<div class="row"><a class="btn" id="open">Άνοιγμα συνδέσμου</a><button class="alt" id="cl" type="button">Αντιγραφή</button></div></div>
+</div><script src="config.js"></script><script>
+var $=function(i){return document.getElementById(i)},amt=0,rcp=null;
+$('iris').textContent=PB.IRIS;
+[5,10,15,20].forEach(function(a){var b=document.createElement('button');b.type='button';b.textContent=a+' €';b.onclick=function(){amt=a;[].forEach.call($('am').children,function(c){c.className=''});b.className='on';$('pamt').textContent=a+' €'};$('am').appendChild(b)});
+function copy(t,btn){var o=btn.textContent;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(function(){var x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove()}).then(function(){btn.textContent='Αντιγράφηκε ✓';setTimeout(function(){btn.textContent=o},1500)})}
+$('copy').onclick=function(){copy(PB.IRIS.replace(/\s/g,''),this)};
+$('rcp').onchange=function(){var f=this.files[0];rcp=null;if(!f)return;var im=new Image();im.onload=function(){var s=Math.min(1,1100/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);var q=.7,d;do{d=c.toDataURL('image/jpeg',q);q-=.1}while(d.length>380000&&q>.2);rcp=d};im.src=URL.createObjectURL(f)};
+$('f').onsubmit=function(e){e.preventDefault();var er=$('err');er.className='msg err hide';
+if(!amt){er.textContent='Διάλεξε ποσό κουπονιού.';er.className='msg err';return}
+if(!$('txn').value.trim()&&!rcp){er.textContent='Συμπλήρωσε κωδικό συναλλαγής ή ανέβασε αποδεικτικό, για να βρούμε την πληρωμή.';er.className='msg err';return}
+var b=$('sub');b.disabled=true;b.textContent='Αποστολή…';
+fetch(PB.API+'/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount:amt,sender:$('sender').value,recipient:$('recipient').value,recipient_email:$('email').value,message:$('message').value,txn_code:$('txn').value,receipt:rcp})})
+.then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Σφάλμα');return j})})
+.then(function(j){var u=location.href.replace(/[^\/]*(\?.*)?(#.*)?$/,'')+'voucher.html?o='+j.id+'&t='+j.token;$('f').className='hide';$('done').className='card';$('lnk').textContent=u;$('open').href=u;$('cl').onclick=function(){copy(u,this)};scrollTo(0,0)})
+.catch(function(x){er.textContent=x.message==='Failed to fetch'?'Αδυναμία σύνδεσης. Δοκίμασε ξανά.':x.message;er.className='msg err';b.disabled=false;b.textContent='Έστειλα την πληρωμή – Υποβολή αίτησης'})};
+</script></body></html>

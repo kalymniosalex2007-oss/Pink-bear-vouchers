@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Pink Bear – Διαχείριση</title><link rel="icon" href="logo.jpg"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Manrope:wght@400;500;700&display=swap&subset=greek" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body><div class="wrap wide">
+<header><img class="logo" src="logo.jpg" alt=""><h1>Διαχείριση Gift Vouchers</h1></header>
+<div id="login" class="card" style="max-width:380px;margin:auto"><label>Κωδικός διαχειριστή</label><input id="pw" type="password" autocomplete="current-password"><div id="lerr" class="msg err hide"></div><button class="full" id="lb">Σύνδεση</button></div>
+<div id="app" class="hide"><div class="tabs" id="tabs"></div><div id="out"></div><div class="row" style="margin-top:20px"><button class="alt sm" id="lo">Αποσύνδεση</button></div></div>
+</div><script src="config.js"></script><script>
+var $=function(i){return document.getElementById(i)},T=sessionStorage.getItem('pbt'),cur='pending',DT=function(t){return t?new Date(t).toLocaleString('el-GR'):'–'};
+function el(tag,a,kids){var e=document.createElement(tag);for(var k in a||{}){if(k==='class')e.className=a[k];else if(k==='on')e.onclick=a[k];else e[k]=a[k]}[].concat(kids===undefined?[]:kids).forEach(function(c){e.appendChild(typeof c==='object'?c:document.createTextNode(c))});return e}
+function api(p,m,b){return fetch(PB.API+p,{method:m||'GET',headers:Object.assign({'Content-Type':'application/json'},T?{Authorization:'Bearer '+T}:{}),body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().then(function(j){if(r.status===401&&T){logout();throw new Error('Η σύνδεση έληξε')}if(!r.ok)throw new Error(j.error||'Σφάλμα');return j})})}
+function logout(){sessionStorage.removeItem('pbt');T=null;$('app').className='hide';$('login').className='card'}
+$('lo').onclick=logout;
+$('lb').onclick=function(){api('/api/admin/login','POST',{password:$('pw').value}).then(function(j){T=j.token;sessionStorage.setItem('pbt',T);$('pw').value='';start()}).catch(function(e){$('lerr').textContent=e.message;$('lerr').className='msg err'})};
+$('pw').onkeydown=function(e){if(e.key==='Enter')$('lb').click()};
+var TABS=[['pending','Εκκρεμείς αιτήσεις'],['orders','Όλες οι αιτήσεις'],['vouchers','Κουπόνια'],['redeem','Εξαργυρώσεις'],['log','Ιστορικό']];
+function start(){$('login').className='hide';$('app').className='';$('tabs').innerHTML='';TABS.forEach(function(t){$('tabs').appendChild(el('button',{class:t[0]===cur?'':'alt sm',on:function(){cur=t[0];start()}},t[1]))});render()}
+function vlink(code){return location.href.replace(/admin\.html.*$/,'')+'voucher.html?c='+code}
+function err(e){alert(e.message)}
+function orderCard(o){var d=el('div',{class:'card'});
+d.appendChild(el('div',{class:'row'},[el('b',{},o.amount+' €'),el('span',{class:'tag '+o.status},{pending:'Εκκρεμεί',approved:'Εγκρίθηκε',rejected:'Απορρίφθηκε'}[o.status]),el('span',{class:'small'},DT(o.created_at))]));
+d.appendChild(el('p',{},'Από: '+o.sender+' → Για: '+o.recipient+(o.recipient_email?' ('+o.recipient_email+')':'')));
+if(o.message)d.appendChild(el('p',{class:'small'},'«'+o.message+'»'));
+d.appendChild(el('p',{class:'small'},'Κωδικός συναλλαγής: '+(o.txn_code||'—')));
+if(o.voucher_code)d.appendChild(el('p',{class:'small'},['Κουπόνι: ',el('span',{class:'code'},o.voucher_code),' · ',el('a',{href:vlink(o.voucher_code),target:'_blank'},'σύνδεσμος')]));
+if(o.reject_reason)d.appendChild(el('p',{class:'small'},'Λόγος: '+o.reject_reason));
+var r=el('div',{class:'row'});
+if(o.has_receipt)r.appendChild(el('button',{class:'alt sm',on:function(){api('/api/admin/orders/'+o.id+'/receipt').then(function(j){var im=el('img',{src:j.receipt});im.style.cssText='max-width:100%;margin-top:10px;border-radius:12px';d.appendChild(im)}).catch(err)}},'Αποδεικτικό'));
+if(o.status==='pending'){r.appendChild(el('button',{class:'sm',on:function(){if(confirm('Επιβεβαιώνεις ότι έχεις λάβει '+o.amount+' € στο IRIS από '+o.sender+'; Θα εκδοθεί κουπόνι.'))api('/api/admin/orders/'+o.id+'/approve','POST').then(function(j){prompt('Το κουπόνι εκδόθηκε. Σύνδεσμος:',vlink(j.code));render()}).catch(err)}},'Έγκριση'));
+r.appendChild(el('button',{class:'sm bad',on:function(){var why=prompt('Λόγος απόρριψης (προαιρετικό):');if(why!==null)api('/api/admin/orders/'+o.id+'/reject','POST',{reason:why}).then(render).catch(err)}},'Απόρριψη'))}
+d.appendChild(r);return d}
+function table(head,rows){var t=el('table',{},[el('tr',{},head.map(function(h){return el('th',{},h)}))].concat(rows.map(function(r){return el('tr',{},r.map(function(c){return el('td',{},c)}))})));return el('div',{class:'scroll card'},t)}
+function vtable(list,out){out.appendChild(table(['Κωδικός','Ποσό','Από → Για','Κατάσταση','Δημιουργία','Ενέργειες'],list.map(function(v){var a=el('div',{class:'row'});
+if(v.status==='active'){a.appendChild(el('button',{class:'sm',on:function(){if(confirm('Εξαργύρωση '+v.amount+' € ('+v.code+'); Δεν αναιρείται.'))api('/api/admin/vouchers/'+v.code+'/redeem','POST').then(function(){alert('Εξαργυρώθηκε ✓');render()}).catch(err)}},'Εξαργύρωση'));
+a.appendChild(el('button',{class:'sm bad',on:function(){var why=prompt('Λόγος ακύρωσης:');if(why!==null)api('/api/admin/vouchers/'+v.code+'/cancel','POST',{reason:why}).then(render).catch(err)}},'Ακύρωση'))}
+return [el('span',{class:'code'},v.code),v.amount+' €',(v.sender||'')+' → '+(v.recipient||'—'),el('span',{class:'tag '+v.status},{active:'Ενεργό',used:'Χρησιμοποιημένο',cancelled:'Ακυρωμένο'}[v.status]+(v.used_at?' '+DT(v.used_at):'')),DT(v.created_at),a]})))}
+function render(){var out=$('out');out.innerHTML='';
+if(cur==='pending'||cur==='orders')api('/api/admin/orders?status='+(cur==='pending'?'pending':'all')).then(function(l){if(!l.length)out.appendChild(el('p',{class:'msg info'},'Καμία αίτηση.'));l.forEach(function(o){out.appendChild(orderCard(o))})}).catch(err);
+else if(cur==='vouchers'){var q=el('input',{placeholder:'Αναζήτηση με κωδικό ή όνομα…'}),box=el('div');
+var go=function(){api('/api/admin/vouchers?q='+encodeURIComponent(q.value)).then(function(l){box.innerHTML='';vtable(l,box)}).catch(err)};
+q.oninput=function(){clearTimeout(q.t);q.t=setTimeout(go,300)};
+var f=el('div',{class:'card'},[el('b',{},'Νέο κουπόνι (χειροκίνητα)'),el('div',{class:'row',style:'margin-top:8px'},[])]);
+var am=el('input',{type:'number',placeholder:'Ποσό €',min:1,max:500,style:'width:110px'}),rc=el('input',{placeholder:'Παραλήπτης',style:'flex:1;min-width:140px'}),ms=el('input',{placeholder:'Μήνυμα',style:'flex:2;min-width:160px'});
+[am,rc,ms,el('button',{class:'sm',on:function(){api('/api/admin/vouchers','POST',{amount:am.value,recipient:rc.value,message:ms.value}).then(function(j){prompt('Κουπόνι '+j.code+' – σύνδεσμος:',vlink(j.code));am.value=rc.value=ms.value='';go()}).catch(err)}},'Δημιουργία')].forEach(function(x){f.lastChild.appendChild(x)});
+out.appendChild(el('div',{class:'card'},q));out.appendChild(f);out.appendChild(box);go()}
+else if(cur==='redeem')api('/api/admin/redemptions').then(function(l){out.appendChild(table(['Ημερομηνία','Κωδικός','Ποσό','Από → Για'],l.map(function(v){return [DT(v.used_at),el('span',{class:'code'},v.code),v.amount+' €',v.sender+' → '+(v.recipient||'—')]})))}).catch(err);
+else api('/api/admin/log').then(function(l){out.appendChild(table(['Ώρα','Ενέργεια','Στόχος','Λεπτομέρειες'],l.map(function(r){return [DT(r.ts),r.action,r.target||'',r.detail||'']})))}).catch(err)}
+if(T)start();
+</script></body></html>

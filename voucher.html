@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pink Bear Gift Voucher</title><meta name="theme-color" content="#fde8ef"><link rel="icon" href="logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Manrope:wght@400;500;700&display=swap&subset=greek" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body><div class="wrap">
+<header><img class="logo" src="logo.jpg" alt="Pink Bear"><h1>Pink Bear Gift Voucher</h1></header>
+<div id="st" class="msg info">Φόρτωση…</div>
+<div id="cardbox" class="hide"><canvas id="cv" width="1200" height="680"></canvas>
+<p style="text-align:center;margin:12px 0"><span class="tag" id="tag"></span></p>
+<div class="row" style="justify-content:center"><button id="png">Λήψη εικόνας</button><button id="pdf" class="alt">Λήψη PDF</button></div>
+<div class="row" style="justify-content:center;margin-top:10px"><a class="btn alt" id="viber">Viber</a><a class="btn alt" id="wa">WhatsApp</a><button class="alt" id="cp">Αντιγραφή συνδέσμου</button></div></div>
+</div><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script><script src="config.js"></script><script>
+var $=function(i){return document.getElementById(i)},P=new URLSearchParams(location.search),V=null,LAB={active:'Ενεργό',used:'Χρησιμοποιημένο',cancelled:'Ακυρωμένο'};
+function msg(t,c){$('st').className='msg '+c;$('st').textContent=t;$('st').style.display=t?'block':'none'}
+function api(p){return fetch(PB.API+p).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Σφάλμα');return j})})}
+function wrap(c,t,x,y,w,lh,max){var words=t.split(/\s+/),l='',n=0;for(var i=0;i<words.length;i++){var s=l?l+' '+words[i]:words[i];if(c.measureText(s).width>w&&l){c.fillText(l,x,y+n*lh);n++;l=words[i];if(n>=max)return}else l=s}c.fillText(l,x,y+n*lh)}
+function draw(v){var cv=$('cv'),c=cv.getContext('2d'),im=new Image();im.onload=function(){
+var g=c.createLinearGradient(0,0,1200,680);g.addColorStop(0,'#f7b6cb');g.addColorStop(1,'#fde8ef');c.fillStyle=g;c.fillRect(0,0,1200,680);
+c.fillStyle='#fff';c.beginPath();c.roundRect(40,40,1120,600,36);c.fill();c.strokeStyle='#f4a3bd';c.lineWidth=6;c.setLineDash([14,10]);c.beginPath();c.roundRect(60,60,1080,560,28);c.stroke();c.setLineDash([]);
+c.save();c.beginPath();c.roundRect(100,100,200,200,34);c.clip();c.drawImage(im,100,100,200,200);c.restore();
+c.textAlign='left';c.fillStyle='#d6578a';c.font='700 46px Comfortaa,sans-serif';c.fillText('GIFT VOUCHER',340,170);
+c.fillStyle='#8a6574';c.font='500 28px Manrope,sans-serif';c.fillText(PB.SHOP,340,215);
+c.fillStyle='#d6578a';c.font='700 130px Comfortaa,sans-serif';c.textAlign='right';c.fillText(v.amount+' €',1080,250);
+c.textAlign='left';c.fillStyle='#4a2735';c.font='700 34px Manrope,sans-serif';if(v.recipient)c.fillText('Για: '+v.recipient,100,365);c.fillText('Από: '+v.sender,100,410);
+c.fillStyle='#8a6574';c.font='italic 500 30px Manrope,sans-serif';if(v.message)wrap(c,'“'+v.message+'”',100,465,1000,40,3);
+c.fillStyle='#fde8ef';c.beginPath();c.roundRect(100,545,1000,64,32);c.fill();c.fillStyle='#d6578a';c.textAlign='center';c.font='700 34px monospace';c.fillText(v.code,600,590);
+};im.src='logo.jpg'}
+function show(v){V=v;$('cardbox').className='';msg('','');(document.fonts?document.fonts.load('700 40px Comfortaa').then(function(){return document.fonts.load('500 20px Manrope')}):Promise.resolve()).catch(function(){}).then(function(){draw(v)});
+$('tag').textContent=LAB[v.status]||v.status;$('tag').className='tag '+v.status;
+var link=location.href.replace(/[^\/]*(\?.*)?(#.*)?$/,'')+'voucher.html?c='+v.code,t='Σου έστειλα ένα δωροκουπόνι Pink Bear 🐻💗 '+link;
+$('viber').href='viber://forward?text='+encodeURIComponent(t);$('wa').href='https://wa.me/?text='+encodeURIComponent(t);
+$('cp').onclick=function(){var b=this;(navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(function(){b.textContent='Αντιγράφηκε ✓'},function(){prompt('Αντίγραψε:',link)})};
+$('png').onclick=function(){$('cv').toBlob(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='pinkbear-voucher-'+v.code+'.png';a.click()})};
+$('pdf').onclick=function(){var d=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a5'});d.addImage($('cv').toDataURL('image/jpeg',.95),'JPEG',0,0,210,119);d.save('pinkbear-voucher-'+v.code+'.pdf')}}
+function poll(){var o=P.get('o'),t=P.get('t'),c=P.get('c');
+if(c)return api('/api/voucher/'+encodeURIComponent(c)).then(show).catch(function(e){msg(e.message,'err')});
+if(o&&t)return api('/api/orders/'+encodeURIComponent(o)+'?t='+encodeURIComponent(t)).then(function(j){
+if(j.status==='approved')return api('/api/voucher/'+j.voucher_code).then(show);
+if(j.status==='rejected')return msg('Η αίτηση απορρίφθηκε'+(j.reject_reason?': '+j.reject_reason:'')+'. Επικοινώνησε μαζί μας για βοήθεια.','err');
+msg('Η πληρωμή των '+j.amount+' € ελέγχεται. Το κουπόνι θα εμφανιστεί εδώ μόλις εγκριθεί (η σελίδα ανανεώνεται μόνη της).','info');setTimeout(poll,20000)}).catch(function(e){msg(e.message,'err')});
+msg('Λείπει ο κωδικός κουπονιού από τον σύνδεσμο.','err')}
+poll();</script></body></html>
